@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum IssueStatus {
+  PENDING
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Department {
+  PUBLIC_WORKS
+  SANITATION
+  ELECTRICITY
+  WATER_SUPPLY
+  TRANSPORTATION
+  HEALTH
+  GENERAL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  phone     String?  @unique
+  name      String?
+  aadhaar   String?  @unique
+  isAnonymous Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reports   CivicIssue[]
+  comments  Comment[]
+  
+  @@map("users")
+}
+
+model IssueCategory {
+  id          String   @id @default(cuid())
+  name        String
+  nameEn      String
+  nameHi      String?
+  description String?
+  icon        String?
+  priority    PriorityLevel @default(MEDIUM)
+  department  Department
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  issues CivicIssue[]
+  
+  @@map("issue_categories")
+}
+
+model CivicIssue {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  latitude    Float
+  longitude   Float
+  address     String?
+  status      IssueStatus @default(PENDING)
+  priority    PriorityLevel @default(MEDIUM)
+  severity    Float?      @default(0.0) // AI-calculated severity score
+  isDuplicate Boolean     @default(false)
+  parentIssue String?     // Reference to original issue if this is a duplicate
+  
+  categoryId  String
+  category    IssueCategory @relation(fields: [categoryId], references: [id])
+  
+  reporterId  String?
+  reporter    User?        @relation(fields: [reporterId], references: [id])
+  
+  assignedTo  String?
+  assignedAt  DateTime?
+  resolvedAt  DateTime?
+  
+  voiceNoteUrl String?
+  transcribedText String?
+  
+  language    String      @default("en") // Language code of the report
+  
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  comments    Comment[]
+  duplicates  CivicIssue[] @relation("IssueDuplicates")
+  original    CivicIssue?  @relation("IssueDuplicates", fields: [parentIssue], references: [id])
+  
+  @@map("civic_issues")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  imageUrl  String?
+  
+  issueId   String
+  issue     CivicIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  
+  userId    String?
+  user      User?      @relation(fields: [userId], references: [id])
+  
+  isOfficial Boolean  @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  
+  @@map("comments")
+}

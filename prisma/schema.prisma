@@ -1,0 +1,336 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum IssueStatus {
+  PENDING
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Department {
+  PUBLIC_WORKS
+  SANITATION
+  ELECTRICITY
+  WATER_SUPPLY
+  TRANSPORTATION
+  HEALTH
+  GENERAL
+  EMERGENCY_RESPONSE
+  ANIMAL_CONTROL
+  ENVIRONMENTAL
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  ON_HOLD
+}
+
+enum CommunicationType {
+  EMAIL
+  SMS
+  PUSH_NOTIFICATION
+  IN_APP
+  PHONE_CALL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  phone     String?  @unique
+  name      String?
+  aadhaar   String?  @unique
+  isAnonymous Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reports   CivicIssue[]
+  comments  Comment[]
+  mediaFiles MediaFile[]
+  
+  @@map("users")
+}
+
+model IssueCategory {
+  id          String   @id @default(cuid())
+  name        String
+  nameEn      String
+  nameHi      String?
+  description String?
+  icon        String?
+  priority    PriorityLevel @default(MEDIUM)
+  department  Department
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  issues CivicIssue[]
+  
+  @@map("issue_categories")
+}
+
+model CivicIssue {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  latitude    Float
+  longitude   Float
+  address     String?
+  status      IssueStatus @default(PENDING)
+  priority    PriorityLevel @default(MEDIUM)
+  severity    Float?      @default(0.0) // AI-calculated severity score
+  isDuplicate Boolean     @default(false)
+  parentIssue String?     // Reference to original issue if this is a duplicate
+  
+  categoryId  String
+  category    IssueCategory @relation(fields: [categoryId], references: [id])
+  
+  reporterId  String?
+  reporter    User?        @relation(fields: [reporterId], references: [id])
+  
+  assignedTo  String?
+  assignedAt  DateTime?
+  resolvedAt  DateTime?
+  
+  // Enhanced assignment system
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  
+  voiceNoteUrl String?
+  transcribedText String?
+  
+  language    String      @default("en") // Language code of the report
+  
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  comments    Comment[]
+  duplicates  CivicIssue[] @relation("IssueDuplicates")
+  original    CivicIssue?  @relation("IssueDuplicates", fields: [parentIssue], references: [id])
+  
+  // New relationships
+  tasks         Task[]
+  communications Communication[]
+  feedback      Feedback[]
+  mediaFiles    MediaFile[]
+  
+  @@map("civic_issues")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  imageUrl  String?
+  
+  issueId   String
+  issue     CivicIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  
+  userId    String?
+  user      User?      @relation(fields: [userId], references: [id])
+  
+  isOfficial Boolean  @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  
+  @@map("comments")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String
+  nameEn      String
+  nameHi      String?
+  description String?
+  head        String?  // Department head name
+  email       String?
+  phone       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teams       Team[]
+  issues      CivicIssue[]
+  
+  @@map("departments")
+}
+
+model Team {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  lead         String?   // Team lead name
+  email        String?
+  phone        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  members      TeamMember[]
+  tasks        Task[]
+  
+  @@map("teams")
+}
+
+model TeamMember {
+  id       String   @id @default(cuid())
+  name     String
+  email    String?
+  phone    String?
+  role     String?  // Role within the team
+  teamId   String
+  team     Team     @relation(fields: [teamId], references: [id])
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedTasks Task[]
+  
+  @@map("team_members")
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(PENDING)
+  priority    PriorityLevel @default(MEDIUM)
+  
+  issueId     String
+  issue       CivicIssue @relation(fields: [issueId], references: [id])
+  
+  teamId      String
+  team        Team       @relation(fields: [teamId], references: [id])
+  
+  assignedTo  String?
+  assignee    TeamMember? @relation(fields: [assignedTo], references: [id])
+  
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  communications Communication[]
+  
+  @@map("tasks")
+}
+
+model Communication {
+  id          String           @id @default(cuid())
+  type        CommunicationType
+  subject     String?
+  content     String
+  sentTo      String           // Recipient (email, phone, etc.)
+  sentAt      DateTime         @default(now())
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  
+  taskId      String?
+  task        Task?            @relation(fields: [taskId], references: [id])
+  
+  issueId     String?
+  issue       CivicIssue?      @relation(fields: [issueId], references: [id])
+  
+  @@map("communications")
+}
+
+model Analytics {
+  id          String   @id @default(cuid())
+  metric      String   // e.g., "resolution_time", "issue_count", "satisfaction_score"
+  value       Float
+  category    String?  // e.g., "potholes", "electricity"
+  department  String?  // Department name
+  zone        String?  // Geographic zone
+  period      String   // e.g., "daily", "weekly", "monthly"
+  date        DateTime @default(now())
+  
+  @@map("analytics")
+}
+
+model AIInsight {
+  id          String   @id @default(cuid())
+  type        String   // "prediction", "recommendation", "anomaly", "optimization"
+  title       String
+  description String
+  confidence  Float
+  priority    PriorityLevel
+  category    String?
+  department  String?
+  isActionable Boolean @default(true)
+  isImplemented Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("ai_insights")
+}
+
+model Feedback {
+  id          String   @id @default(cuid())
+  issueId     String
+  issue       CivicIssue @relation(fields: [issueId], references: [id])
+  rating     Int      // 1-5 scale
+  sentiment  String   // "positive", "neutral", "negative"
+  comment    String?
+  citizenName String?
+  isAnonymous Boolean @default(false)
+  createdAt  DateTime @default(now())
+  
+  @@map("feedback")
+}
+
+model MediaFile {
+  id            String   @id @default(cuid())
+  originalName  String
+  filename      String
+  mimeType      String
+  size          Int
+  path          String
+  thumbnailPath String?
+  metadata      Json?    // Store file metadata as JSON
+  fileType      String   // "image", "video", "audio", "document"
+  
+  issueId       String?
+  issue         CivicIssue? @relation(fields: [issueId], references: [id])
+  
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@map("media_files")
+}
+
+model WebhookLog {
+  id          String   @id @default(cuid())
+  event       String
+  payload     Json
+  processed   Boolean  @default(false)
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime @default(now())
+  
+  @@map("webhook_logs")
+}

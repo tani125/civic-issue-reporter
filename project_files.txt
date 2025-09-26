@@ -1,0 +1,32 @@
+📁 Civic Issue Reporter Project Files
+
+📦 Main zip file: civic_issue_reporter.zip (91KB)
+
+📂 Contains 73 essential source files:
+  .gitignore
+  package.json
+  src/app/admin/page.tsx
+  src/app/api/categories/route.ts
+  src/app/api/health/route.ts
+  src/app/api/issues/[id]/route.ts
+  src/app/api/issues/route.ts
+  src/app/api/transcribe/route.ts
+  src/app/api/upload/route.ts
+  src/app/api/verify/route.ts
+  src/app/landing/page.tsx
+  src/app/layout.tsx
+  src/app/page.tsx
+  src/components/admin-analytics.tsx
+  src/components/language-selector.tsx
+  src/components/navigation.tsx
+  src/components/ui/accordion.tsx
+  src/components/ui/alert-dialog.tsx
+  src/components/ui/alert.tsx
+  src/components/ui/aspect-ratio.tsx
+  ... and 53 more files
+
+🚀 To use this project:
+1. Extract civic_issue_reporter.zip
+2. Run: npm install
+3. Run: npm run dev
+4. Open: http://localhost:3000
